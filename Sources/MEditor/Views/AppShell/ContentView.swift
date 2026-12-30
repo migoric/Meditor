@@ -234,6 +234,8 @@ struct ContentView: View {
         // 挂在 mainLayout 而非顶层 body：顶层修饰链已逼近编译器类型检查时限
         .exportSheets(state: state, settings: settings)
         .localHistorySheet(state: state)
+        // ⌘= / ⌘+ 等键盘别名（菜单项只能绑定单键；见 PreviewZoomKeyMonitor）
+        .background(PreviewZoomKeyMonitor(state: state))
     }
 
     private var sidebarColumn: some View {

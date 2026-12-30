@@ -67,14 +67,16 @@ struct PreviewPanel: View {
                         fontSize: fontSize,
                         findController: state.previewFindController,
                         onSelectionChange: { text, rect in
+                            let viewRect = PreviewZoom.viewRect(fromCSSRect: rect, zoom: state.previewZoom)
                             withAnimation(DS.Motion.fast) {
                                 state.previewSelectedText = text
-                                state.previewSelectedRect = rect
+                                state.previewSelectedRect = viewRect
                             }
                         },
                         onAddTodo: { text in
                             state.appendTodoToCurrentFile(text)
-                        }
+                        },
+                        zoom: state.previewZoom
                     )
                     .overlay {
                         inlineEditBarOverlay
@@ -96,14 +98,16 @@ struct PreviewPanel: View {
                             rootURL: state.rootURL,
                             findController: state.previewFindController,
                             onSelectionChange: { text, rect in
+                                let viewRect = PreviewZoom.viewRect(fromCSSRect: rect, zoom: state.previewZoom)
                                 withAnimation(DS.Motion.fast) {
                                     state.previewSelectedText = text
-                                    state.previewSelectedRect = rect
+                                    state.previewSelectedRect = viewRect
                                 }
                             },
                             onAddTodo: { text in
                                 state.appendTodoToCurrentFile(text)
-                            }
+                            },
+                            zoom: state.previewZoom
                         )
                         .overlay {
                             inlineEditBarOverlay
@@ -141,6 +145,13 @@ struct PreviewPanel: View {
                         .padding(.trailing, 12)
                 }
             }
+            .overlay(alignment: .bottom) {
+                if showsZoomBar {
+                    PreviewZoomBar(theme: state.themeStore.current)
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
+                }
+            }
         }
         .background(Color(nsColor: .textBackgroundColor))
         .onAppear {
@@ -168,6 +179,11 @@ struct PreviewPanel: View {
 
     private var showsMarkdown: Bool { state.previewMode == .markdown }
     private var showsHTML: Bool { state.previewMode == .html }
+
+    /// 底部缩放条：Markdown 与 HTML 预览共用；无内容 / 加载中 / 专注模式不显示。
+    private var showsZoomBar: Bool {
+        state.previewMode != .empty && !isShowingLoadingOverlay && !workspaceUI.isFocusMode
+    }
 
     /// 选中文档的内容还没读进来（恢复会话或大文件异步读取）。
     private var isAwaitingInitialContent: Bool {

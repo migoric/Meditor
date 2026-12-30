@@ -132,6 +132,8 @@ final class AppState {
     var previewVisibleLine: Int = 0
     var editorScrollCommand: ScrollSyncCommand = .idle
     var previewScrollCommand: ScrollSyncCommand = .idle
+    /// 预览缩放档位下标（会话级，不落盘，重启回 100%）；倍率与步进见 `PreviewZoom`。
+    var previewZoomStepIndex: Int = PreviewZoom.defaultIndex
 
     // MARK: - Editor selection tracking (NSRange, updated by EditorCoordinator)
     var editorSelectedRange: NSRange = NSRange(location: 0, length: 0)
