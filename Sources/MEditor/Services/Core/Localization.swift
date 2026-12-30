@@ -387,6 +387,9 @@ extension LocalizationManager {
         "menu.commandPalette": ("Command Palette…", "命令面板…"),
         "menu.presentation": ("Presentation Mode", "演讲模式"),
         "menu.exportPresentation": ("Export Presentation…", "导出演示文稿…"),
+        "menu.zoomIn": ("Zoom In", "放大"),
+        "menu.zoomOut": ("Zoom Out", "缩小"),
+        "menu.actualSize": ("Actual Size", "实际大小"),
         "menu.copyAbsolutePath": ("Copy Absolute Path", "复制绝对路径"),
         "menu.copyRelativePath": ("Copy Relative Path", "复制相对路径"),
         "menu.revealInFinder": ("Reveal in Finder", "在 Finder 中显示"),
@@ -706,6 +709,9 @@ extension LocalizationManager {
         "preview.empty": ("Preview", "预览"),
         "preview.findPlaceholder": ("Find in Preview", "在预览中查找"),
         "preview.findNoResults": ("No results", "无结果"),
+        "preview.zoomOut": ("Zoom Out", "缩小"),
+        "preview.zoomIn": ("Zoom In", "放大"),
+        "preview.zoomReset": ("Reset Zoom to 100%", "重置缩放为 100%"),
         "toc.level": ("Level %d", "%d 级"),
 
         // Settings

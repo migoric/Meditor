@@ -87,6 +87,7 @@ MEditorApp → ContentView (Views/AppShell/)
 - 工具栏 DocumentActionBar（右上悬浮）：演示 → 美化（Markdown 走 diff 预览/HTML 走 sheet）→ 导出（富文本/HTML/PDF/图片，含预检）→ 分享（LAN/Gist/ShareLink）→ 收起手柄
 - 主题：不在工具栏——QuickOpen 命令 + 设置 General（github/nord/dracula 三主题）
 - 双向滚动同步 + TOC 大纲（220pt，点击双向跳转）
+- 缩放：预览底部悬浮条（− / 百分比 / +，50%–300%，会话级），「显示」菜单 ⌘+ / ⌘− / ⌘0；`WKWebView.pageZoom` 整页缩放，缩放前后用 `PreviewZoomAnchor` 还原视口顶部 DOM 锚点，选区浮条坐标按倍率换算
 
 ---
 
@@ -113,7 +114,7 @@ general（主题/强调色/语言/编辑器字号/预览字号/自动保存/导�
 toast（底部胶囊 2.5s，可带操作按钮）/ EmptyStateView / WelcomeView（像素字符洗牌动画+最近文件夹）/ 诊断面板一键修复（/fix 链路+前后对比横幅）/ Sparkle 更新面板（全阶段）
 
 ### 键盘（节选）
-⌘⇧O 打开文件夹 · ⌘N 新建 · ⌘S 保存 · ⌘F/⌘G/⇧⌘G/⌥⌘F 查找系 · ⌘B/⌘I/⌘K 加粗/斜体/链接 · ⌘W/⇧⌘T/⇧⌘]/⇧⌘[ tab 系 · ⌘P/⇧⌘P 快速打开/命令面板 · ⌘J AI · ⌥⌘D 诊断 · ⌃⌘H 历史 · ⌥⌘B 侧栏 · Esc 全弹层关闭/退专注
+⌘⇧O 打开文件夹 · ⌘N 新建 · ⌘S 保存 · ⌘F/⌘G/⇧⌘G/⌥⌘F 查找系 · ⌘B/⌘I/⌘K 加粗/斜体/链接 · ⌘W/⇧⌘T/⇧⌘]/⇧⌘[ tab 系 · ⌘P/⇧⌘P 快速打开/命令面板 · ⌘J AI · ⌥⌘D 诊断 · ⌃⌘H 历史 · ⌥⌘B 侧栏 · ⌘+/⌘−/⌘0 预览缩放（⌘= 同义）· Esc 全弹层关闭/退专注
 
 ### 视觉 token
 - DS（DesignTokens.swift）：Space 4pt 网格(2-32)、Radius(3/5/8/12/16/999)、Font、Motion（micro .10s/fast .15s/standard .22s/spring/panel）、Shadow、Color（sidebarBg/editorBg/chromeBg 等随系统明暗）

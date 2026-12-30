@@ -228,6 +228,27 @@ struct MEditorApp: App {
                 }
                 .disabled(appState.selectedTab == nil || appState.selectedTab?.language != .markdown)
             }
+            CommandGroup(after: .toolbar) {
+                Divider()
+
+                Button(L("menu.zoomIn")) {
+                    appState.zoomPreviewIn()
+                }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(!appState.canAdjustPreviewZoom || !appState.canZoomPreviewIn)
+
+                Button(L("menu.zoomOut")) {
+                    appState.zoomPreviewOut()
+                }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!appState.canAdjustPreviewZoom || !appState.canZoomPreviewOut)
+
+                Button(L("menu.actualSize")) {
+                    appState.resetPreviewZoom()
+                }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(!appState.canAdjustPreviewZoom)
+            }
             CommandMenu(L("menu.tools")) {
                 Button(L("menu.aiAssistant")) {
                     withAnimation(DS.Motion.spring) { appState.showingAIAssistant.toggle() }

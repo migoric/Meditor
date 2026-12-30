@@ -17,6 +17,8 @@ struct WebPreviewView: NSViewRepresentable {
     var findController: PreviewFindController? = nil
     var onSelectionChange: ((String, CGRect) -> Void)? = nil
     var onAddTodo: ((String) -> Void)? = nil
+    /// 预览缩放倍率（见 PreviewZoom）；1.0 = 100%，经 WKWebView.pageZoom 施加。
+    var zoom: CGFloat = 1
 
     static let selectionHandlerName = "selectionHandler"
     static let escapeHandlerName = "escapeHandler"
@@ -57,6 +59,8 @@ struct WebPreviewView: NSViewRepresentable {
 
         context.coordinator.webView = webView
         context.coordinator.rootURL = rootURL
+        context.coordinator.desiredZoom = zoom
+        webView.pageZoom = zoom
         findController?.register(webView: webView, for: .html)
         context.coordinator.applyLoad(fileURL: fileURL, reloadToken: reloadToken, content: content)
         return webView
@@ -72,6 +76,7 @@ struct WebPreviewView: NSViewRepresentable {
         context.coordinator.onSelectionChange = onSelectionChange
         context.coordinator.onAddTodo = onAddTodo
         findController?.register(webView: webView, for: .html)
+        context.coordinator.applyZoom(zoom, in: webView)
         context.coordinator.applyLoad(fileURL: fileURL, reloadToken: reloadToken, content: content)
     }
 
@@ -94,6 +99,10 @@ extension WebPreviewView {
         var findController: PreviewFindController?
         var onSelectionChange: ((String, CGRect) -> Void)?
         var onAddTodo: ((String) -> Void)?
+        /// 期望的预览缩放倍率（updateNSView 写入，didFinish 重新应用，防止导航重置）。
+        var desiredZoom: CGFloat = 1
+        /// 锚点采集进行中（合并连续缩放步进）。
+        var isApplyingZoom = false
         private var lastFileURL: URL?
         private var lastReloadToken: Int = -1
 
@@ -183,7 +192,33 @@ extension WebPreviewView.Coordinator {
         PreviewLinkNavigator.decidePolicy(for: navigationAction, webView: webView, decisionHandler: decisionHandler)
     }
 
+    /// 应用缩放倍率并保住阅读锚点（新页面在 didFinish 直接套用，不还原锚点）。
+    func applyZoom(_ zoom: CGFloat, in webView: WKWebView) {
+        desiredZoom = zoom
+        guard webView.pageZoom != zoom, !isApplyingZoom else { return }
+        isApplyingZoom = true
+        webView.evaluateJavaScript(PreviewZoomAnchor.captureJS) { [weak self, weak webView] result, _ in
+            MainActor.assumeIsolated {
+                guard let self, let webView else { return }
+                self.isApplyingZoom = false
+                let target = self.desiredZoom
+                guard webView.pageZoom != target else { return }
+                webView.pageZoom = target
+                if let anchor = result as? String {
+                    webView.evaluateJavaScript(
+                        PreviewZoomAnchor.restoreJS(anchorJSON: anchor), completionHandler: nil
+                    )
+                }
+            }
+        }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // 新页面从顶部开始：直接套用倍率，不走锚点还原。
+        isApplyingZoom = false
+        if webView.pageZoom != desiredZoom {
+            webView.pageZoom = desiredZoom
+        }
         // Inject copy buttons into <pre><code> blocks, mirroring render.js behaviour.
         let js = """
         (function() {

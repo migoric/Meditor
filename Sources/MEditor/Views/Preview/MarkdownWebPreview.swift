@@ -38,6 +38,8 @@ struct MarkdownWebPreview: View {
     var onSelectionChange: ((String, CGRect) -> Void)? = nil
     /// 右键菜单：将选中文字新增为待办
     var onAddTodo: ((String) -> Void)? = nil
+    /// 预览缩放倍率（见 PreviewZoom）；1.0 = 100%，经 WKWebView.pageZoom 施加。
+    var zoom: CGFloat = 1
 
     var body: some View {
         MarkdownWebView(
@@ -53,7 +55,8 @@ struct MarkdownWebPreview: View {
             fontSize: fontSize,
             findController: findController,
             onSelectionChange: onSelectionChange,
-            onAddTodo: onAddTodo
+            onAddTodo: onAddTodo,
+            zoom: zoom
         )
     }
 }
@@ -90,6 +93,7 @@ struct MarkdownWebView: NSViewRepresentable {
     let findController: PreviewFindController?
     var onSelectionChange: ((String, CGRect) -> Void)? = nil
     var onAddTodo: ((String) -> Void)? = nil
+    var zoom: CGFloat = 1
 
     static let scrollHandlerName = "scrollHandler"
     static let copyHandlerName = "copyHandler"
@@ -127,6 +131,8 @@ struct MarkdownWebView: NSViewRepresentable {
             context.coordinator.lastContentRevision = contentRevision
             context.coordinator.lastTheme = theme
             context.coordinator.isReady = true
+            context.coordinator.desiredZoom = zoom
+            pooled.pageZoom = zoom
             exporter?.webView = pooled
             findController?.register(webView: pooled, for: .markdown)
 
@@ -163,6 +169,8 @@ struct MarkdownWebView: NSViewRepresentable {
         context.coordinator.webView = webView
         context.coordinator.lastContentRevision = contentRevision
         context.coordinator.lastTheme = theme
+        context.coordinator.desiredZoom = zoom
+        webView.pageZoom = zoom
         exporter?.webView = webView
         findController?.register(webView: webView, for: .markdown)
 
@@ -198,6 +206,12 @@ struct MarkdownWebView: NSViewRepresentable {
             coordinator.lastFontSize = fontSize
             coordinator.evaluateWhenReady("document.documentElement.style.setProperty('--preview-font-size','\(fontSize)px');")
         }
+
+        // Zoom changed: scale the whole page via pageZoom (covers fixed-px code
+        // blocks too), keeping the reading anchor (see PreviewZoomAnchor) and
+        // rebuilding row-anchor offsets — otherwise preview→editor scroll sync
+        // reports a stale source line.
+        coordinator.applyZoom(zoom, in: webView)
 
         // Content changed: incremental update via JS.
         if contentRevision != coordinator.lastContentRevision {
@@ -324,6 +338,10 @@ extension MarkdownWebView {
         var lastTheme: PreviewTheme = .github
         var lastSourceURL: URL?
         var lastFontSize: Int = 15
+        /// 期望的预览缩放倍率（updateNSView 写入，didFinish 重新应用，防止导航重置）。
+        var desiredZoom: CGFloat = 1
+        /// 锚点采集进行中（合并连续缩放步进，避免每步都采集一次旧布局）。
+        var isApplyingZoom = false
         var lastAppliedTargetLine: Int = -1
         var lastAppliedRequestID: Int = -1
         var lastReportedLine: Int = -1
@@ -382,6 +400,45 @@ extension MarkdownWebView {
                 }
             } else {
                 pendingScripts.append(js)
+            }
+        }
+
+        /// `bridge.js` 的行锚点偏移只在 window resize / 文档更新时失效；
+        /// pageZoom 变化不触发 resize，这里显式标脏，否则 `currentVisibleLine`
+        /// 继续二分旧偏移，预览→编辑器滚动同步会报错误源码行。
+        func invalidateLayoutMetricsWhenReady() {
+            evaluateWhenReady("window.MEditor && window.MEditor.invalidateLayoutMetrics && window.MEditor.invalidateLayoutMetrics();")
+        }
+
+        /// 应用缩放倍率并保住阅读锚点。
+        ///
+        /// pageZoom 是浏览器式缩放：CSS 视口变窄、正文重新折行，直接改倍率会把
+        /// 视口顶部甩到别处。先采集当前位置的 DOM 锚点（旧布局），再改倍率并还原。
+        /// 连续步进只在第一次采集：后续目标并入 `desiredZoom`，采集完成时一次到位。
+        func applyZoom(_ zoom: CGFloat, in webView: WKWebView) {
+            desiredZoom = zoom
+            guard webView.pageZoom != zoom, !isApplyingZoom else { return }
+            isApplyingZoom = true
+            // 还原锚点引起的滚动不是用户滚动：抑制回传，免得把编辑器拽走。
+            isProgrammaticScroll = true
+            webView.evaluateJavaScript(PreviewZoomAnchor.captureJS) { [weak self, weak webView] result, _ in
+                MainActor.assumeIsolated {
+                    guard let self, let webView else { return }
+                    self.isApplyingZoom = false
+                    let target = self.desiredZoom
+                    if webView.pageZoom != target {
+                        webView.pageZoom = target
+                        self.invalidateLayoutMetricsWhenReady()
+                        if let anchor = result as? String {
+                            webView.evaluateJavaScript(
+                                PreviewZoomAnchor.restoreJS(anchorJSON: anchor), completionHandler: nil
+                            )
+                        }
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                        self?.isProgrammaticScroll = false
+                    }
+                }
             }
         }
 
@@ -485,6 +542,13 @@ extension MarkdownWebView.Coordinator: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         PerformanceTracer.event("PreviewTemplateReady", log: PerformanceTracer.preview)
         isReady = true
+        // 导航后重新落实缩放（pooled webview / 重复导航时 pageZoom 可能回到 1.0）。
+        // 新页面从顶部开始，不需要锚点还原。
+        isApplyingZoom = false
+        if webView.pageZoom != desiredZoom {
+            webView.pageZoom = desiredZoom
+        }
+        invalidateLayoutMetricsWhenReady()
         // Apply configured font size on initial load.
         let fs = lastFontSize
         if fs != 15 {

@@ -13,6 +13,26 @@ extension AppState {
     var previewExporter: PreviewExporter   { previewManager.exporter }
     var previewFindController: PreviewFindController { previewManager.findController }
 
+    // MARK: - 预览缩放（会话级）
+
+    var previewZoom: CGFloat { PreviewZoom.zoom(at: previewZoomStepIndex) }
+    var canZoomPreviewIn: Bool { previewZoomStepIndex < PreviewZoom.steps.count - 1 }
+    var canZoomPreviewOut: Bool { previewZoomStepIndex > 0 }
+    /// 当前有可缩放的预览（Markdown / HTML）；空预览时缩放命令与快捷键不生效。
+    var canAdjustPreviewZoom: Bool { previewMode != .empty }
+
+    func zoomPreviewIn() {
+        previewZoomStepIndex = PreviewZoom.stepIndex(from: previewZoomStepIndex, delta: 1)
+    }
+
+    func zoomPreviewOut() {
+        previewZoomStepIndex = PreviewZoom.stepIndex(from: previewZoomStepIndex, delta: -1)
+    }
+
+    func resetPreviewZoom() {
+        previewZoomStepIndex = PreviewZoom.defaultIndex
+    }
+
     @discardableResult
     func clearPreview() -> Bool { previewManager.clear() }
 
